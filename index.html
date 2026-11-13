@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blinn-Toon: Stylizing the CS184 Pipeline | CS184 Final Project Proposal</title>
+<style>
+  :root { --ink:#1c1c1c; --muted:#5a5a5a; --accent:#b2452f; --rule:#ddd; --bg:#fdfcf8;
+          --note-bg:#eef3f7; --note-ink:#21455e; --blue:#2c5d80; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font: 16px/1.6 Georgia, "Times New Roman", serif; }
+  main { max-width: 780px; margin: 0 auto; padding: 48px 24px 80px; }
+  body.annotated main { margin-left: max(24px, calc(50% - 600px)); }
+  h1 { font-size: 2.5em; margin: 0 0 2px; letter-spacing: -0.5px; }
+  .subtitle { font-size: 1.15em; color: var(--muted); margin: 0 0 18px; font-style: italic; }
+  h2 { font-family: Helvetica, Arial, sans-serif; font-size: 1.25em; color: var(--accent);
+       border-bottom: 2px solid var(--accent); padding-bottom: 4px; margin-top: 44px; }
+  h3 { font-family: Helvetica, Arial, sans-serif; font-size: 1.05em; margin: 26px 0 6px; }
+  a { color: var(--accent); }
+  .team, .links { font-family: Helvetica, Arial, sans-serif; font-size: 0.93em; color: var(--muted); margin: 4px 0; }
+  .summary { background:#fff; border-left: 4px solid var(--accent); padding: 12px 18px; margin: 24px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.92em; margin: 12px 0; }
+  th, td { border: 1px solid var(--rule); padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { background: #f3efe6; font-family: Helvetica, Arial, sans-serif; font-weight: 600; }
+  .todo { background:#fff3c4; padding: 0 3px; }
+  .cls { font-family: Helvetica, Arial, sans-serif; font-size: 0.78em; font-weight: 600; color: var(--blue);
+         background: #e6eef5; border-radius: 3px; padding: 1px 5px; white-space: nowrap; text-decoration: none; }
+  figure { margin: 22px 0; text-align: center; }
+  figcaption { font-size: 0.86em; color: var(--muted); margin-top: 6px; }
+  ul.refs li { margin-bottom: 5px; }
+  code { font-size: 0.88em; background: #f1eee7; padding: 0 3px; border-radius: 3px; }
+
+  /* ---------- margin notes (annotated version only) ---------- */
+  .note { float: right; clear: right; width: 330px; margin: 4px -370px 14px 0;
+          background: var(--note-bg); color: var(--note-ink); border-left: 3px solid var(--blue);
+          padding: 10px 12px; font: 13px/1.5 Helvetica, Arial, sans-serif; }
+  .note b.tag { display:block; text-transform: uppercase; font-size: 10.5px; letter-spacing: 0.8px;
+                color: var(--blue); margin-bottom: 3px; }
+  .note a { color: var(--blue); }
+  .names-box { background: #fff; border: 2px dashed var(--blue); padding: 14px 18px; margin: 22px 0;
+               font: 14px/1.5 Helvetica, Arial, sans-serif; color: var(--note-ink); }
+  .names-box h4 { margin: 0 0 8px; font-size: 15px; color: var(--blue); }
+  .names-box li { margin-bottom: 6px; }
+  @media (max-width: 1250px) {
+    body.annotated main { margin: 0 auto; }
+    .note { float: none; width: auto; margin: 10px 0 14px; }
+  }
+  @media print {
+    body { background:#fff; font-size: 11pt; }
+    main, body.annotated main { padding: 0; max-width: none; margin: 0; }
+    h2 { break-after: avoid; } table, figure, tr { break-inside: avoid; }
+    .todo { background: none; }
+    .note { float:none; width:auto; margin: 8px 0; break-inside: avoid; }
+  }
+</style>
+</head>
+<body class="annotated">
+<main>
+
+<section class="names-box">
+  <h4>Study copy: blue boxes are notes for you, not for the graders</h4>
+  This copy has margin notes that explain how each technique works and which CS184 lecture, discussion or homework it builds on.
+  The clean submission version (<code>index.html</code> / PDF) is the same page with all notes removed.
+  <br><br><b>Name options.</b> Each one plays on something from the course:
+  <ol>
+    <li><b>Blinn-Toon</b> (chosen): a pun on Blinn-Phong, which you implemented in HW4 Part 5 (<code>Phong.frag</code>). Our core shader literally starts from that equation and quantizes it.</li>
+    <li><b>Monte Cartoon</b>: Monte Carlo + cartoon (Lectures 15–18, HW3). Pick this one if you lean into the aspirational path-tracer branch.</li>
+    <li><b>Half-Edge Hatching</b>: refers to the HW2 half-edge mesh, which we use to find silhouette and crease lines.</li>
+    <li><b>Aliasing on Purpose</b>: plays on Lecture 3, Sampling &amp; Aliasing. NPR deliberately throws away "correct" detail, the way aliasing does.</li>
+    <li><b>ClothSketch</b>: says plainly that the project is a hand-drawn version of the HW4 ClothSim.</li>
+    <li><b>Level Sampling with Pencils</b>: refers to HW1 Task 6 ("level sampling" with mipmaps), which is exactly how tonal art maps work.</li>
+  </ol>
+</section>
+
+<h1>Blinn-Toon</h1>
+<p class="subtitle">Stylizing the CS184 Pipeline: Real-Time Non-Photorealistic Rendering on the HW4 Shader Framework</p>
+<p class="team">
+  <span class="todo">[Member 1]</span> · <span class="todo">[Member 2]</span> ·
+  <span class="todo">[Member 3]</span> · <span class="todo">[Member 4]</span> &nbsp;— CS184 Final Project Proposal, Fall 2026
+</p>
+<p class="links">
+  Proposal webpage: <a href="#" class="todo">[https://your-team.github.io/blinn-toon/]</a> ·
+  Code: <a href="#" class="todo">[GitHub repository link]</a> ·
+  Project idea: <a href="https://cs184.eecs.berkeley.edu/fa26/project/ideas/">CS184 Project Ideas, Non-Photorealistic Rendering</a>
+</p>
+
+<div class="summary">
+  <strong>Summary.</strong> In HW4 Part 5 we wrote shaders that make cloth look <em>real</em>: diffuse, Blinn-Phong, bump mapping and mirror reflections.
+  Blinn-Toon turns that same OpenGL/GLSL framework around so it renders scenes, including the moving cloth simulation,
+  as if an artist had drawn them. Supported styles are cel shading with ink outlines, warm–cool technical illustration, pencil hatching and painterly abstraction.
+  We extend the single-pass HW4 renderer into a multi-pass pipeline and use the HW2 half-edge structure to find silhouettes.
+  For each style we measure speed and temporal coherence, meaning how much the strokes flicker or slide as the cloth moves.
+</div>
+
+<!-- ============================================================ -->
+<h2>Problem Description</h2>
+
+<aside class="note"><b class="tag">How it connects</b>
+Most of CS184 is about physical correctness. Lectures 14–18 (Radiometry → Path Tracing) build up to the rendering equation, and HW3 solves it.
+NPR keeps the same pipeline (transforms, rasterization, z-buffer, textures) but replaces the <i>shading function</i> with an artist's rules.
+That is why the framework you already know is a good starting point: you change what happens in the fragment shader,
+and you add passes after it.
+</aside>
+
+<p>
+Most of CS184 asks <em>"what would a camera see?"</em>: we built a rasterizer (HW1),
+a path tracer that integrates the rendering equation (HW3), and GLSL shaders whose Blinn-Phong lighting approximates physical reflectance (HW4).
+Many real applications need a different question: <em>"what would an artist draw?"</em> Cel-shaded games, animated films,
+technical manuals and architectural sketches all depend on <strong>non-photorealistic rendering (NPR)</strong>.
+NPR simplifies shading, emphasizes shape with lines, and imitates physical media so that an image is clearer or more expressive than a photograph.
+</p>
+
+<p>NPR is hard for three reasons, and each one involves an idea from the course:</p>
+<ul>
+  <li><strong>No ground truth.</strong> A Monte Carlo path tracer converges to a reference image
+  <a class="cls" href="https://cs184.eecs.berkeley.edu/fa26/assets/lectures/12-integration.pdf">Lec. 15</a>. A drawing style is only "correct" when it reads as intended,
+  so we have to define our own visual and quantitative success criteria.</li>
+  <li><strong>Lines depend on the view.</strong> A silhouette is where the surface turns away from the camera, so it changes every frame.
+  Finding silhouettes from mesh connectivity <a class="cls" href="https://cs184.eecs.berkeley.edu/fa26/hw/hw2/half-edge-primer/">HW2 half-edge</a> is exact but runs on the CPU.
+  Finding them by filtering depth and normal images <a class="cls" href="https://cs184.eecs.berkeley.edu/fa26/assets/lectures/03-antialiasing.pdf">Lec. 3 filtering</a>
+  is fast, but it misses lines and produces aliasing.</li>
+  <li><strong>Temporal coherence.</strong> A still frame is easy to stylize; animation is not. Texture applied in screen space slides across moving objects
+  (the "shower-door" effect). Texture attached to the object stretches and pops as the object moves.
+  Deforming cloth is the hardest case for both, which is why we use it as our test scene.</li>
+</ul>
+
+<aside class="note"><b class="tag">How it works: deferred / multi-pass rendering</b>
+HW4 draws each object straight to the screen in a single pass. We render into an off-screen <b>framebuffer object</b> with several
+color attachments (a "G-buffer"): depth, normal, albedo, object ID and light intensity. Full-screen passes then read those images as textures.
+The depth channel is the same z-buffer from the hidden-surface-removal part of the
+<a href="https://cs184.eecs.berkeley.edu/fa26/assets/lectures/06-pipeline.pdf">pipeline lecture</a>; we keep it as an image instead of throwing it away.
+</aside>
+
+<p>
+<strong>Our approach.</strong> We start from the HW4 ClothSim codebase and its GLSL shader system
+(OpenGL 3.3, with vertex and fragment shaders that receive <code>u_model</code>, <code>u_view_projection</code>, <code>u_cam_pos</code> and the light uniforms)
+<a class="cls" href="https://cs184.eecs.berkeley.edu/fa26/hw/hw4/part5/">HW4 Part 5</a>.
+We turn its single-pass renderer into a <em>multi-pass</em> pipeline. A geometry pass writes a G-buffer, the stylization passes run on top of it, and a compositor combines the results.
+Shading styles (toon ramps, Gooch warm–cool, hatching) are implemented as new fragment shaders next to <code>Phong.frag</code>. Lines come from two sources:
+image-space edge detection on the G-buffer, and geometric silhouettes and creases found by walking a half-edge mesh. A painterly image filter runs last.
+Because every stage is a separate pass, styles can be mixed, and object-space and image-space methods can be compared on the same scenes.
+</p>
+
+<figure>
+<svg viewBox="0 0 780 160" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica, Arial, sans-serif" font-size="12">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#555"/></marker></defs>
+  <g fill="#fff" stroke="#333">
+    <rect x="5" y="50" width="115" height="60" rx="6"/>
+    <rect x="150" y="50" width="130" height="60" rx="6"/>
+    <rect x="315" y="12" width="150" height="58" rx="6"/>
+    <rect x="315" y="90" width="150" height="58" rx="6"/>
+    <rect x="500" y="50" width="130" height="60" rx="6"/>
+    <rect x="665" y="50" width="110" height="60" rx="6"/>
+  </g>
+  <g text-anchor="middle" fill="#1c1c1c">
+    <text x="62" y="76">HW4 scene</text><text x="62" y="92" fill="#666" font-size="11">cloth + OBJ meshes</text>
+    <text x="215" y="76">G-buffer pass</text><text x="215" y="92" fill="#666" font-size="10.5">depth · normal · ID · N·L</text>
+    <text x="390" y="37">Shading (new .frag)</text><text x="390" y="53" fill="#666">toon · Gooch · hatching</text>
+    <text x="390" y="115">Line extraction</text><text x="390" y="131" fill="#666">half-edge · Sobel</text>
+    <text x="565" y="76">Image-space filter</text><text x="565" y="92" fill="#666">Kuwahara (painterly)</text>
+    <text x="720" y="76">Composite</text><text x="720" y="92" fill="#666">paper · output</text>
+  </g>
+  <g stroke="#555" fill="none" marker-end="url(#a)">
+    <path d="M120,80H148"/><path d="M280,74L313,44"/><path d="M280,86L313,116"/>
+    <path d="M465,44L498,72"/><path d="M465,116L498,88"/><path d="M630,80H663"/>
+  </g>
+</svg>
+<figcaption>Figure 1. The Blinn-Toon pipeline, built on top of the HW4 renderer. Every box is a separate pass that can be turned on or off.</figcaption>
+</figure>
+
+<!-- ============================================================ -->
+<h2>Goals and Deliverables</h2>
+
+<h3>1. What we plan to deliver (baseline)</h3>
+
+<aside class="note"><b class="tag">How it works: cel shading</b>
+In HW4 Task 1 you computed <code>k<sub>d</sub>·max(0, n·l)</code> and used it directly as brightness.
+A toon shader uses that number instead as the <i>u-coordinate into a 1D texture</i> (a "ramp"), for example 3 flat bands of color.
+The smooth gradient becomes a step function. The Blinn-Phong highlight <code>(n·h)<sup>p</sup></code> gets the same treatment, which produces a crisp highlight shape.
+This is one texture lookup, like those from the texture-mapping lecture, applied to a lighting value.
+</aside>
+
+<p>We consider the following necessary for a successful project:</p>
+<ul>
+  <li><strong>Multi-pass framework on top of HW4:</strong> framebuffer objects with a G-buffer (depth, normals, albedo, object ID, N·L);
+  OBJ mesh loading alongside the existing cloth, sphere and plane scene objects; and GUI controls to choose a style and edit parameters live.</li>
+  <li><strong>Style 1, cel shading with ink lines:</strong> a <code>Toon.frag</code> shader that quantizes the diffuse and Blinn-Phong terms
+  from <a class="cls" href="https://cs184.eecs.berkeley.edu/fa26/hw/hw4/part5/">HW4 Tasks 1–2</a> through an editable 1D ramp texture (Lake et al. 2000).
+  Outlines come from two methods:
+  (a) <em>image-space</em> Sobel edges on depth, normals and object IDs (Saito &amp; Takahashi 1990), and
+  (b) <em>geometric</em> silhouettes and creases from half-edge adjacency
+  <a class="cls" href="https://cs184.eecs.berkeley.edu/fa26/hw/hw2/section2/">HW2</a>, recomputed every frame as the cloth deforms.</li>
+</ul>
+
+<aside class="note"><b class="tag">How it works: silhouettes from half-edges</b>
+Every edge has a half-edge <code>h</code> and its <code>h-&gt;twin()</code>, and each belongs to one face. Compute each face's normal <code>n</code> and the view vector <code>v</code>
+from the face to the camera. If one face points toward the camera (<code>n·v &gt; 0</code>) and the other points away, the edge lies on the silhouette.
+If the angle between the two normals is large, the edge is a <b>crease</b> (a fold in the cloth).
+The cloth's topology never changes, so the adjacency is built once and only the normals are updated each frame.
+See the <a href="https://cs184.eecs.berkeley.edu/fa26/hw/hw2/half-edge-primer/">HW2 Half-Edge Primer</a>.
+</aside>
+
+<aside class="note"><b class="tag">How it works: image-space edges</b>
+A Sobel filter is a 3×3 <b>convolution</b>, the same kind of filtering discussed in
+<a href="https://cs184.eecs.berkeley.edu/fa26/assets/lectures/03-antialiasing.pdf">Sampling &amp; Aliasing</a>.
+It measures how fast depth or normals change between neighboring pixels, and a large change marks an edge. Edges are high-frequency, so thin lines
+<i>alias</i> (jaggies, crawling). That is why we compare this method against geometric lines and apply supersampling, as in HW1 Task 2.
+</aside>
+
+<ul>
+  <li><strong>Style 2, technical illustration:</strong> Gooch warm–cool shading (Gooch et al. 1998) with crease lines.
+  Orientation is shown by hue rather than brightness, so dark values stay free for outlines
+  <a class="cls" href="https://cs184.eecs.berkeley.edu/fa26/assets/lectures/15-Color-and-Perception.pdf">Lec. 20 Color &amp; Perception</a>.</li>
+  <li><strong>Style 3, pencil hatching:</strong> tonal art maps (Praun et al. 2001). These are mipmapped stroke textures at 6 tone levels,
+  blended in the fragment shader, so stroke density follows the lighting and stays roughly constant on screen
+  <a class="cls" href="https://cs184.eecs.berkeley.edu/fa26/hw/hw1/task6/">HW1 Task 6 mipmaps</a>.</li>
+  <li><strong>Style 4, painterly:</strong> an anisotropic Kuwahara filter guided by the structure tensor (Kyprianidis et al. 2009), applied to the shaded image.</li>
+  <li><strong>Interactive demo:</strong> the HW4 cloth falling onto a sphere and an imported mesh (for example the Stanford Bunny), simulated live
+  while the presenter switches between styles. A side-by-side view shows the original HW4 Blinn-Phong shader.</li>
+</ul>
+
+<aside class="note"><b class="tag">How it works: Gooch shading</b>
+Instead of blending from lit to black, Gooch blends from a <i>warm</i> color (yellow) where the surface faces the light to a <i>cool</i> color (blue) where it faces away:
+<code>c = t·c<sub>warm</sub> + (1−t)·c<sub>cool</sub></code>, with <code>t = (1 + n·l)/2</code>.
+This relies on the perception material from the Color lecture and
+<a href="https://cs184.eecs.berkeley.edu/fa26/assets/discussions/dis_11.pdf">Discussion 11</a>: the eye reads hue changes as shape,
+so black can be reserved for lines.
+</aside>
+
+<aside class="note"><b class="tag">How it works: tonal art maps = mipmaps</b>
+In HW1 Task 6 you picked a mip level from screen-space derivatives so that texture detail matched pixel size. A tonal art map is a mip pyramid
+of <i>pencil strokes</i>, built so that every coarser level contains a <i>subset</i> of the finer level's strokes.
+When an object moves away and the GPU selects a coarser level, the stroke density on screen stays the same.
+Darker tones add strokes on top of lighter ones, so blending two tones never makes strokes appear out of nowhere.
+That is trilinear filtering applied across tone as well as distance.
+</aside>
+
+<aside class="note"><b class="tag">How it works: Kuwahara filter</b>
+Split each pixel's neighborhood into sectors, compute the mean and variance of each sector, and output the mean of the <i>lowest-variance</i> sector.
+Flat regions get smoothed, and edges are kept because no sector straddles them, which gives a "paint dab" look.
+The <i>anisotropic</i> version (Kyprianidis 2009) stretches the sectors along the local edge direction using the structure tensor (built from image gradients).
+Unlike the box and Gaussian filters from lecture, it is <b>nonlinear</b>.
+</aside>
+
+<p><strong>Planned result images.</strong> For each style: stills of the cloth scene, the Stanford Bunny and Utah Teapot, and an interior such as Sponza,
+each next to the same view rendered with our HW4 <code>Phong.frag</code>. We will also produce a short clip of the cloth falling in every style.</p>
+
+<p><strong>How we will measure success.</strong></p>
+
+<aside class="note"><b class="tag">How it works: the flicker metric (free motion vectors from HW4)</b>
+In <a href="https://cs184.eecs.berkeley.edu/fa26/hw/hw4/part2/">HW4 Part 2</a> Verlet integration stores every point mass's
+<code>last_position</code>. If we project the current and previous positions with <code>u_view_projection</code> (the
+<a href="https://cs184.eecs.berkeley.edu/fa26/assets/lectures/04-transforms.pdf">transforms lecture</a>), we know exactly where each pixel was one frame ago.
+We warp the previous frame to the current one and measure the remaining difference.
+A perfectly coherent style scores 0. Shower-door sliding and popping strokes both increase the score.
+</aside>
+
+<table>
+  <tr><th>Metric</th><th>Method</th><th>Target</th></tr>
+  <tr><td>Performance</td>
+      <td>GPU time per pass using OpenGL timer queries (<code>GL_TIME_ELAPSED</code>, core in GL 3.3), at 1920×1080, on scenes of 100K, 500K and 1M triangles and at several cloth resolutions.</td>
+      <td>≥ 60 fps (16.7 ms/frame) for every baseline style on a mid-range laptop GPU. A per-pass cost breakdown chart.</td></tr>
+  <tr><td>Temporal coherence</td>
+      <td>"Flicker score": reproject frame <i>t</i> onto frame <i>t+1</i> using motion vectors from the cloth's Verlet <code>last_position</code> and the camera matrices,
+      then compute the mean absolute difference in luminance. Compare screen-space with object-space hatching, and image-space with half-edge lines.</td>
+      <td>A graph per technique that quantifies the shower-door vs. popping trade-off.</td></tr>
+  <tr><td>Line quality</td>
+      <td>Use the half-edge silhouettes as ground truth and score the Sobel edge pixels against them (precision and recall).</td>
+      <td>Document how each detector fails, for example on thin cloth and coplanar faces.</td></tr>
+  <tr><td>Perceptual</td>
+      <td>Informal survey of ~15 classmates: "which medium does this look like?" plus a 1–5 aesthetic rating per style.</td>
+      <td>Most respondents identify each intended medium.</td></tr>
+</table>
+
+<p><strong>Questions we want to answer.</strong></p>
+<ul>
+  <li>When should a style be applied in object space and when in image space, in terms of coherence, cost and artistic control?</li>
+  <li>How reliable are image-space lines compared with exact half-edge silhouettes on a <em>deforming</em> mesh, and is a hybrid best?</li>
+  <li>How much of a hand-drawn look survives at real-time frame rates?</li>
+</ul>
+
+<h3>2. What we hope to deliver (aspirational)</h3>
+
+<aside class="note"><b class="tag">How it works: watercolor &amp; Kubelka-Munk</b>
+The Color lecture contrasted <i>additive</i> mixing of light with <i>subtractive</i> mixing of pigments. Watercolor is subtractive: layered glazes absorb light.
+Curtis et al. (1997) model each layer with the Kubelka-Munk equations (absorption and scattering per wavelength band), which is why overlapping washes look
+darker and more saturated than an RGB average.
+</aside>
+
+<aside class="note"><b class="tag">How it connects: the path-tracer branch</b>
+In <a href="https://cs184.eecs.berkeley.edu/fa26/hw/hw3/part1/">HW3 Part 1</a> every camera ray's first intersection gives a normal, a depth and a primitive.
+That is a G-buffer. We can save those values next to the path-traced radiance and run the same stylizers on them, which adds effects rasterization can't produce,
+such as soft shadows and color bleeding <a href="https://cs184.eecs.berkeley.edu/fa26/assets/lectures/13-global-illumination-path-tracing.pdf">(GI lectures)</a>.
+</aside>
+
+<ul>
+  <li><strong>Watercolor:</strong> the Bousseau et al. (2006) / MNPR (Montesdeoca et al. 2018) pipeline: color abstraction,
+  pigment turbulence from noise, edge darkening, wet-edge bleeding and paper granulation.
+  An optional Kubelka-Munk glaze compositing step follows Curtis et al. (1997).</li>
+  <li><strong>"Monte Cartoon": NPR of path-traced images.</strong> Export first-hit normal, depth and ID buffers from our
+  <a class="cls" href="https://cs184.eecs.berkeley.edu/fa26/hw/hw3/">HW3 path tracer</a> and stylize global illumination (soft shadows, color bleeding),
+  then compare against stylizing rasterized images.</li>
+  <li><strong>Art-directable shading:</strong> per-object ramps that vary with depth (X-Toon, Barla et al. 2006) and stylized highlights.</li>
+  <li><strong>Stroke-based painting:</strong> brush-stroke particles attached to the cloth's point masses and oriented along the image gradient (Meier 1996),
+  so the painting moves with the fabric.</li>
+  <li><strong>Per-object style mixing</strong> (for example, a watercolor background behind a cel-shaded cloth) and a <strong>WebGL2 port</strong> that runs in the browser on our project page.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2>Schedule</h2>
+
+<aside class="note"><b class="tag">Why the schedule looks like this</b>
+The schedule follows the <a href="https://cs184.eecs.berkeley.edu/fa26">course calendar</a>. HW4 is due 11/27, Exam 2 is the week of 11/30, and there is no lecture on Thanksgiving (11/26).
+<b>Collaboration caveat:</b> until HW4 is due, do not share anyone's HW4 <i>solution</i> code (springs, Verlet, collisions) within the project team.
+That is why weeks 1–3 work from the starter code with static meshes, and live cloth is added after 11/27. If in doubt, ask on Ed.
+</aside>
+
+<p>Work starts once proposal feedback arrives (Nov 13), and the schedule is planned around the course calendar
+(HW4 due Nov 27, Thanksgiving Nov 26, Exam 2 the week of Nov 30). Owners are listed in brackets, and every member commits their own code under their own GitHub account.</p>
+
+<table>
+  <tr><th style="width:21%">Week</th><th>Tasks</th></tr>
+  <tr><td><strong>Week 1</strong><br>Nov 10 – Nov 16</td>
+    <td>
+      • Create a project repository from the HW4 starter. Add framebuffer objects with G-buffer attachments and a full-screen-quad pass <span class="todo">[M1]</span><br>
+      • OBJ loading for static meshes alongside the HW4 scene objects <span class="todo">[M2]</span><br>
+      • <code>Toon.frag</code>: ramp-quantized diffuse and Blinn-Phong, with an editable ramp texture <span class="todo">[M3]</span><br>
+      • Sobel edge pass on depth, normals and IDs <span class="todo">[M4]</span>
+    </td></tr>
+  <tr><td><strong>Week 2</strong><br>Nov 17 – Nov 22<br><em>Milestone due Nov 22</em></td>
+    <td>
+      • Half-edge adjacency, plus silhouette and crease extraction, drawn as screen-space-width line quads <span class="todo">[M4]</span><br>
+      • Gooch warm–cool shader <span class="todo">[M2]</span><br>
+      • Generate the tonal art maps (Python script) and the hatching shader <span class="todo">[M3]</span><br>
+      • GPU timer-query profiling harness and a recorded camera path <span class="todo">[M1]</span><br>
+      • <strong>Milestone:</strong> cel shading, both line methods and hatching on static meshes. Milestone webpage, 1-minute video (everyone speaks) and 2–3 slides <span class="todo">[all]</span>
+    </td></tr>
+  <tr><td><strong>Week 3</strong><br>Nov 23 – Nov 29<br><em>HW4 due Nov 27; Thanksgiving</em></td>
+    <td>
+      • Anisotropic Kuwahara filter (structure tensor, then a multi-sector filter) <span class="todo">[M1]</span><br>
+      • Motion-vector buffer and flicker-score tool <span class="todo">[M2]</span><br>
+      • <em>After Nov 27:</em> integrate live cloth simulation and update the half-edge normals every frame <span class="todo">[M3, M4]</span><br>
+      • Start the watercolor passes if on schedule <span class="todo">[M3]</span>
+    </td></tr>
+  <tr><td><strong>Week 4</strong><br>Nov 30 – Dec 6<br><em>Exam 2 week; final due Dec 6</em></td>
+    <td>
+      • Run all benchmarks and produce the performance and coherence graphs. Run the survey <span class="todo">[M1, M2]</span><br>
+      • Finish one aspirational item: watercolor or the HW3 path-tracer branch <span class="todo">[M3, M4]</span><br>
+      • Render final stills and cloth clips in every style. Make the showcase GIF <span class="todo">[all]</span><br>
+      • Final report webpage, 1–2 minute video (everyone speaks) and slides <span class="todo">[all]</span>
+    </td></tr>
+  <tr><td><strong>Dec 7 – 8</strong></td>
+    <td>Final presentation (5 min, including a 1-minute live demo: drop the cloth and switch between styles). Attend at least 8 other groups' presentations.</td></tr>
+</table>
+
+<p><em>Risk plan:</em> styles 1–3 on static meshes are low risk and come first. If live cloth integration slips, we can show recorded cloth
+animations exported as per-frame OBJs. If we fall behind, the Kuwahara filter is the most self-contained item to drop.</p>
+
+<!-- ============================================================ -->
+<h2>Resources</h2>
+
+<aside class="note"><b class="tag">Practical tip</b>
+The project <i>webpage</i> can be public (GitHub Pages), but the <i>code</i> repo contains course starter code, and later your own HW4 code,
+so keep it private unless course policy says otherwise. Use a separate public repo for the website.
+Grading staff and the spec put a lot of weight on stating your starting point clearly. The "Starting point" bullet below does that, and you'll reuse it in the final report.
+</aside>
+
+<h3>Starting point and course materials</h3>
+<ul class="refs">
+  <li><strong>Code starting point:</strong> the <a href="https://cs184.eecs.berkeley.edu/fa26/hw/hw4/">HW4 ClothSim</a> starter code (via <a href="https://cs184.eecs.berkeley.edu/repo">Repo184</a>):
+  its OpenGL 3.3 / GLSL shader system and scene setup (<a href="https://cs184.eecs.berkeley.edu/fa26/hw/hw4/part5/">Part 5: Shaders</a>).
+  <em>Everything we add is our own work:</em> multi-pass rendering, G-buffer, OBJ loading, every NPR shader and filter, line extraction, and measurement tools.
+  We will port the half-edge mesh structure from the <a href="https://cs184.eecs.berkeley.edu/fa26/hw/hw2/">HW2</a> starter for silhouette detection.</li>
+  <li>Lecture slides used: <a href="https://cs184.eecs.berkeley.edu/fa26/assets/lectures/03-antialiasing.pdf">Sampling &amp; Aliasing</a>,
+  <a href="https://cs184.eecs.berkeley.edu/fa26/assets/lectures/04-transforms.pdf">Transforms</a>,
+  <a href="https://cs184.eecs.berkeley.edu/fa26/assets/lectures/05-texture.pdf">Texture Mapping</a>,
+  <a href="https://cs184.eecs.berkeley.edu/fa26/assets/lectures/06-pipeline.pdf">Graphics Pipeline &amp; Shading</a>,
+  <a href="https://cs184.eecs.berkeley.edu/fa26/assets/lectures/08-meshes.pdf">Meshes &amp; Geometry Processing</a>,
+  <a href="https://cs184.eecs.berkeley.edu/fa26/assets/lectures/13-global-illumination-path-tracing.pdf">Global Illumination &amp; Path Tracing</a>,
+  <a href="https://cs184.eecs.berkeley.edu/fa26/assets/lectures/15-Color-and-Perception.pdf">Color &amp; Perception</a>.</li>
+  <li>Discussions: <a href="https://cs184.eecs.berkeley.edu/fa26/assets/discussions/dis_4.pdf">Texture Mapping &amp; Graphics Pipeline</a>,
+  <a href="https://cs184.eecs.berkeley.edu/fa26/assets/discussions/dis_11.pdf">Color</a>.
+  Homework references: <a href="https://cs184.eecs.berkeley.edu/fa26/hw/hw1/task6/">HW1 Task 6 (mipmaps)</a>,
+  <a href="https://cs184.eecs.berkeley.edu/fa26/hw/hw2/half-edge-primer/">HW2 Half-Edge Primer</a>,
+  <a href="https://cs184.eecs.berkeley.edu/fa26/hw/hw3/part1/">HW3 Part 1 (ray generation)</a>,
+  <a href="https://cs184.eecs.berkeley.edu/fa26/hw/hw4/part2/">HW4 Part 2 (Verlet integration)</a>.</li>
+  <li>Prior CS184 NPR work we aim to go beyond: <a href="https://gendelprete.github.io/shaders.html">GLSL NPR Toon Shaders</a> (Summer 2020 final project, single-pass toon shaders).</li>
+</ul>
+
+<h3>Papers and books</h3>
+<ul class="refs">
+  <li>T. Saito, T. Takahashi. <em>Comprehensible Rendering of 3-D Shapes.</em> SIGGRAPH 1990.</li>
+  <li>A. Gooch, B. Gooch, P. Shirley, E. Cohen. <em>A Non-Photorealistic Lighting Model for Automatic Technical Illustration.</em> SIGGRAPH 1998.</li>
+  <li>A. Lake, C. Marshall, M. Harris, M. Blackstein. <em>Stylized Rendering Techniques for Scalable Real-Time 3D Animation.</em> NPAR 2000.</li>
+  <li>E. Praun, H. Hoppe, M. Webb, A. Finkelstein. <em>Real-Time Hatching.</em> SIGGRAPH 2001.</li>
+  <li>B. Meier. <em>Painterly Rendering for Animation.</em> SIGGRAPH 1996.</li>
+  <li>C. Curtis, S. Anderson, J. Seims, K. Fleischer, D. Salesin. <em>Computer-Generated Watercolor.</em> SIGGRAPH 1997.</li>
+  <li>A. Bousseau, M. Kaplan, J. Thollot, F. Sillion. <em>Interactive Watercolor Rendering with Temporal Coherence and Abstraction.</em> NPAR 2006.</li>
+  <li>P. Barla, J. Thollot, L. Markosian. <em>X-Toon: An Extended Toon Shader.</em> NPAR 2006.</li>
+  <li>J. E. Kyprianidis, H. Kang, J. Döllner. <em>Image and Video Abstraction by Anisotropic Kuwahara Filtering.</em> Computer Graphics Forum 2009.</li>
+  <li>S. E. Montesdeoca et al. <em>MNPR: A Framework for Real-Time Expressive Non-Photorealistic Rendering of 3D Computer Graphics.</em> Expressive 2018.</li>
+  <li>B. Gooch, A. Gooch. <em>Non-Photorealistic Rendering.</em> A K Peters, 2001.</li>
+</ul>
+
+<h3>Platform, hardware and software</h3>
+<ul>
+  <li><strong>Language and API:</strong> C++ with OpenGL 3.3 / GLSL, matching the HW4 framework, so the project builds the same way as the homework
+  (<a href="https://cs184.eecs.berkeley.edu/fa26/resources/building-assignments">Building CS184 Assignments</a>) on all of our machines, macOS included.</li>
+  <li><strong>Libraries:</strong> the CGL library and GUI from the HW4 starter, <a href="https://github.com/tinyobjloader/tinyobjloader">tinyobjloader</a>, stb_image.
+  Python with NumPy/Pillow/Matplotlib to generate tonal art maps and plot results.</li>
+  <li><strong>Assets:</strong> <a href="https://casual-effects.com/data/">McGuire Computer Graphics Archive</a> (Bunny, Teapot, Sponza).</li>
+  <li><strong>Hardware:</strong> team laptops <span class="todo">[e.g., M2 MacBook Air, RTX 3060 laptop]</span>. Benchmarks are reported per machine.</li>
+  <li><strong>Tools:</strong> a private GitHub repository for code, GitHub Pages for the website, and RenderDoc for GPU debugging.</li>
+</ul>
+
+</main>
+</body>
+</html>
