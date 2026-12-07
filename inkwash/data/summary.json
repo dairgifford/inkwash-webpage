@@ -1,0 +1,92 @@
+{
+  "screen": {
+    "rows": 85,
+    "visible_cloth_pixels": 2149255,
+    "valid_pixels": 2122880,
+    "coverage": 0.9877283058548194,
+    "error": 0.12442298514258933,
+    "contrast": 0.15187922953911667,
+    "scale": 0.0,
+    "passes_ms": [
+      0.022694,
+      3.16544,
+      2.14957,
+      6.60071
+    ],
+    "median_query_sum_ms": 12.038599999999999,
+    "max_query_sum_ms": 22.187647,
+    "max_query_sum_frame": 30
+  },
+  "object": {
+    "rows": 85,
+    "visible_cloth_pixels": 2149255,
+    "valid_pixels": 2122880,
+    "coverage": 0.9877283058548194,
+    "error": 0.09787082163824616,
+    "contrast": 0.15198627157352276,
+    "scale": 0.970520928376545,
+    "passes_ms": [
+      0.019314,
+      3.15304,
+      2.10039,
+      6.74282
+    ],
+    "median_query_sum_ms": 11.875812999999999,
+    "max_query_sum_ms": 50.929998999999995,
+    "max_query_sum_frame": 49
+  },
+  "hybrid": {
+    "rows": 85,
+    "visible_cloth_pixels": 2149255,
+    "valid_pixels": 2122880,
+    "coverage": 0.9877283058548194,
+    "error": 0.006928153337569716,
+    "contrast": 0.07000944951537534,
+    "scale": 0.11074053374557205,
+    "passes_ms": [
+      0.024187,
+      3.2092,
+      2.18678,
+      7.24529
+    ],
+    "median_query_sum_ms": 12.853587000000001,
+    "max_query_sum_ms": 46.996925,
+    "max_query_sum_frame": 25
+  },
+  "bunny": {
+    "rows": 85,
+    "visible_cloth_pixels": 2458239,
+    "valid_pixels": 2438815,
+    "coverage": 0.9920984086575797,
+    "error": 0.006516239776559518,
+    "contrast": 0.06882364555519792,
+    "scale": 0.10400946552489632,
+    "passes_ms": [
+      0.400615,
+      3.50701,
+      2.59139,
+      7.3198
+    ],
+    "median_query_sum_ms": 13.92515,
+    "max_query_sum_ms": 24.787950000000002,
+    "max_query_sum_frame": 51
+  },
+  "toon": {
+    "rows": 85,
+    "visible_cloth_pixels": 0,
+    "valid_pixels": 0,
+    "coverage": null,
+    "error": null,
+    "contrast": null,
+    "scale": null,
+    "passes_ms": [
+      0.035148,
+      0.0,
+      0.0,
+      2.36847
+    ],
+    "median_query_sum_ms": 2.42947,
+    "max_query_sum_ms": 5.1746099999999995,
+    "max_query_sum_frame": 54
+  }
+}
